@@ -939,22 +939,39 @@ function drawRaisedCedarBed(ctx, world, bed, isTwilight, isGolden) {
   }
 
   if (isWet) {
-    // Glistening turquoise-white moisture specular droplets on dark wet soil
-    ctx.fillStyle = 'rgba(165, 245, 255, 0.45)';
+    // Glistening turquoise-white rain-soaked moisture sheen & dew beads on dark wet soil
+    ctx.fillStyle = 'rgba(165, 245, 255, 0.50)';
     ctx.beginPath();
-    ctx.ellipse(sx + 16, sy + 10, 5, 1.6, -0.2, 0, Math.PI * 2);
-    ctx.ellipse(sx + sw - 18, sy + sh - 10, 6, 1.8, 0.15, 0, Math.PI * 2);
+    ctx.ellipse(sx + 16, sy + 10, 5.5, 1.8, -0.2, 0, Math.PI * 2);
+    ctx.ellipse(sx + sw - 18, sy + sh - 10, 6.5, 2.0, 0.15, 0, Math.PI * 2);
+    ctx.ellipse(sx + sw * 0.52, sy + 13, 3.8, 1.3, -0.1, 0, Math.PI * 2);
     ctx.fill();
   } else {
-    // Subtle dry-soil crack indicator + tiny amber moisture prompt dot
-    ctx.strokeStyle = 'rgba(72, 46, 26, 0.55)';
-    ctx.lineWidth = 1;
+    // Subtle dry-soil crack indicator
+    ctx.strokeStyle = 'rgba(72, 46, 26, 0.58)';
+    ctx.lineWidth = 1.1;
     ctx.beginPath();
     ctx.moveTo(sx + 18, sy + 14);
     ctx.lineTo(sx + 24, sy + 20);
     ctx.lineTo(sx + 21, sy + 26);
+    ctx.moveTo(sx + sw - 22, sy + 16);
+    ctx.lineTo(sx + sw - 16, sy + 23);
     ctx.stroke();
   }
+
+  // Subtle razor-thin moisture fill strip nestled cleanly along bottom soil bevel
+  const mBarW = sw - 12;
+  const mBarX = sx + 6;
+  const mBarY = sy + sh - 4.5;
+  ctx.fillStyle = 'rgba(14, 18, 16, 0.65)';
+  roundRectPath(ctx, mBarX, mBarY, mBarW, 3.2, 1.6);
+  ctx.fill();
+  const mFill = Math.max(0.12, Math.min(1, bed.moisture));
+  ctx.fillStyle = isWet ? '#62ebfa' : '#e0a958';
+  roundRectPath(ctx, mBarX, mBarY, mBarW * mFill, 3.2, 1.6);
+  ctx.fill();
+
+  const isSelected = world.ui.selectedBedId === bed.id && !world.ui.marketOpen && !world.ui.calendarOpen;
 
   // Green snap-grid planting preview (used on hover/Shot 3!)
   if (isPlantPreview || (isHovered && !bed.cropId && world.inventory.selectedSlot !== 'watering_can' && world.inventory.selectedSlot !== 'trowel')) {
@@ -975,6 +992,12 @@ function drawRaisedCedarBed(ctx, world, bed, isTwilight, isGolden) {
       drawCropIcon(ctx, world.inventory.selectedSlot, bed.x, bed.y - 2, 26);
       ctx.globalAlpha = 1;
     }
+  } else if (isSelected) {
+    // Crisp glowing selection highlight around the active inspected bed
+    ctx.strokeStyle = isWet ? 'rgba(118, 240, 255, 0.92)' : 'rgba(255, 224, 128, 0.92)';
+    ctx.lineWidth = 2.4;
+    roundRectPath(ctx, x - 2.5, y - 2.5, bed.w + 5, bed.h + 5, 8.5);
+    ctx.stroke();
   } else if (isHovered) {
     ctx.strokeStyle = 'rgba(255, 232, 148, 0.85)';
     ctx.lineWidth = 2.2;
@@ -985,6 +1008,35 @@ function drawRaisedCedarBed(ctx, world, bed, isTwilight, isGolden) {
   // Draw the crop across its 4 unmistakably distinct illustrated stages!
   if (bed.cropId) {
     drawBedCropStages(ctx, world, bed, isTwilight, isGolden);
+  }
+
+  // Cute hand-inked blue thirsty water-droplet alert badge on dry unwatered beds!
+  if (!isWet && bed.cropId) {
+    const bobY = Math.sin(world.time * 4.2 + bed.id) * 1.8;
+    const dx = x + bed.w - 11;
+    const dy = y + 9 + bobY;
+    ctx.fillStyle = 'rgba(16, 28, 36, 0.88)';
+    ctx.strokeStyle = '#6fe6ff';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(dx, dy, 9.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#5ee6ff';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(dx, dy - 5.4);
+    ctx.quadraticCurveTo(dx + 4.8, dy + 0.5, dx, dy + 5.2);
+    ctx.quadraticCurveTo(dx - 4.8, dy + 0.5, dx, dy - 5.4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#e8feff';
+    ctx.beginPath();
+    ctx.arc(dx - 1.4, dy + 0.8, 1.3, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   ctx.restore();
@@ -1295,11 +1347,18 @@ function drawGardenerWithCopperCan(ctx, world, isTwilight) {
   ctx.fill();
   ctx.stroke();
 
-  // Gleaming oversized Copper Watering Can in hand (tilts forward cleanly while pouring!)
+  // Gleaming ~25% bolder Copper Watering Can in hand (tilts forward cleanly while pouring!)
   ctx.save();
-  ctx.translate(18, -7);
+  ctx.translate(21, -7);
   ctx.rotate(isWatering ? 0.56 : 0.14);
-  drawCopperCanIcon(ctx, 0, 0, 29);
+  const canGlow = ctx.createRadialGradient(0, 0, 2, 0, 0, 20);
+  canGlow.addColorStop(0, 'rgba(255, 224, 155, 0.42)');
+  canGlow.addColorStop(1, 'rgba(255, 190, 110, 0)');
+  ctx.fillStyle = canGlow;
+  ctx.beginPath();
+  ctx.arc(0, 0, 20, 0, Math.PI * 2);
+  ctx.fill();
+  drawCopperCanIcon(ctx, 0, 0, 36);
   ctx.restore();
 
   ctx.restore(); // end facing flip

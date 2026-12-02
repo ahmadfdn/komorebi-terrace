@@ -3,7 +3,7 @@
 // top-left 14-day Season Calendar widget, right-docked Seed & Harvest Market,
 // and right-docked Season Calendar & Harvest Chronicle Card.
 
-import { CROP_CATALOG, isCropInSeason } from './cropCatalog.js';
+import { CROP_CATALOG, getCropById, GROWTH_STAGES, isCropInSeason } from './cropCatalog.js';
 import {
   getNonEmptyHarvestItems,
   getSeedPrice,
@@ -12,9 +12,11 @@ import {
 } from './inventoryMarket.js';
 import { drawCopperCanIcon, drawCropIcon, drawTrowelIcon } from './renderer.js';
 import {
+  computeSeasonRank,
   DAYS_PER_SEASON,
   evaluateBotanicalRibbons,
   getCurrentSeason,
+  getFestivalOrderStatus,
   getSeasonSchedule,
   getWeatherForDay,
 } from './seasonCalendar.js';
@@ -122,43 +124,43 @@ export function renderGardenHud(ctx, world, width = 1280, height = 720) {
   ctx.textBaseline = 'middle';
 
   // =========================================================================
-  // 1. TOP-LEFT COMPACT SEASON CALENDAR WIDGET (Always visible & legible!)
+  // 1. TOP-LEFT CRISPER SEASON CALENDAR + ACTIVE FESTIVAL ORDER STRIP
   // =========================================================================
   const calX = 14;
   const calY = 12;
-  const calW = 282;
-  const calH = 116;
-  drawPanel(ctx, calX, calY, calW, calH, 12, 0.88);
+  const calW = 296;
+  const calH = 142;
+  drawPanel(ctx, calX, calY, calW, calH, 12, 0.90);
   hitboxes.push({ id: 'toggle_calendar', x: calX, y: calY, w: calW, h: calH });
 
   // Season pill + Day counter
   ctx.fillStyle = season.accent;
-  roundRect(ctx, calX + 10, calY + 10, 68, 20, 6);
+  roundRect(ctx, calX + 10, calY + 9, 68, 20, 6);
   ctx.fill();
   ctx.fillStyle = '#181410';
   ctx.font = '800 10.5px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(season.label, calX + 44, calY + 20.5);
+  ctx.fillText(season.label, calX + 44, calY + 19.5);
 
-  ctx.fillStyle = '#fff9eb';
+  ctx.fillStyle = '#ffffff';
   ctx.font = '800 13px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'left';
   const dayStr = String(world.calendar.day).padStart(2, '0');
-  ctx.fillText(`DAY ${dayStr} / ${DAYS_PER_SEASON}`, calX + 86, calY + 20.5);
+  ctx.fillText(`DAY ${dayStr} / ${DAYS_PER_SEASON}`, calX + 86, calY + 19.5);
 
   // Weather icon + compact label on right
-  drawWeatherGlyph(ctx, weather.id, calX + calW - 76, calY + 20, 10.5);
-  ctx.fillStyle = '#e8d7a8';
-  ctx.font = '700 10px system-ui, -apple-system, sans-serif';
+  drawWeatherGlyph(ctx, weather.id, calX + calW - 76, calY + 19, 11);
+  ctx.fillStyle = '#ffe9a8';
+  ctx.font = '800 10px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText(weather.short === 'FEST' ? 'FESTIVAL' : weather.short === 'GOLD' ? 'GOLDEN' : weather.short, calX + calW - 12, calY + 20.5);
+  ctx.fillText(weather.short === 'FEST' ? 'FESTIVAL' : weather.short === 'GOLD' ? 'GOLDEN' : weather.short, calX + calW - 12, calY + 19.5);
 
-  // Compact 14-day mini calendar grid (2 rows × 7 days)
+  // Brighter, razor-sharp 14-day mini calendar grid (2 rows × 7 days)
   const gridX = calX + 11;
-  const gridY = calY + 38;
-  const cellW = 34;
+  const gridY = calY + 36;
+  const cellW = 36;
   const cellH = 32;
-  const cellGap = 3.5;
+  const cellGap = 3.6;
 
   for (let d = 1; d <= DAYS_PER_SEASON; d++) {
     const col = (d - 1) % 7;
@@ -170,21 +172,62 @@ export function renderGardenHud(ctx, world, width = 1280, height = 720) {
     const wKind = schedule[d - 1] ?? 'SUNNY';
 
     ctx.fillStyle = isToday
-      ? 'rgba(246, 195, 67, 0.28)'
+      ? 'rgba(246, 195, 67, 0.36)'
+      : wKind === 'FESTIVAL'
+      ? 'rgba(242, 92, 76, 0.24)'
       : isPast
-      ? 'rgba(255, 255, 255, 0.05)'
-      : 'rgba(255, 255, 255, 0.10)';
-    roundRect(ctx, cx, cy, cellW, cellH, 5);
+      ? 'rgba(255, 248, 226, 0.10)'
+      : 'rgba(255, 250, 232, 0.16)';
+    roundRect(ctx, cx, cy, cellW, cellH, 5.5);
     ctx.fill();
-    ctx.strokeStyle = isToday ? '#ffd54f' : wKind === 'FESTIVAL' ? 'rgba(242, 110, 96, 0.7)' : 'rgba(255, 245, 215, 0.16)';
-    ctx.lineWidth = isToday ? 1.8 : 1;
+    ctx.strokeStyle = isToday
+      ? '#ffe066'
+      : wKind === 'FESTIVAL'
+      ? '#ff8a7a'
+      : 'rgba(255, 248, 224, 0.28)';
+    ctx.lineWidth = isToday ? 2.0 : 1.1;
     ctx.stroke();
 
-    ctx.fillStyle = isToday ? '#ffe57f' : isPast ? 'rgba(220, 224, 214, 0.55)' : '#edf2e6';
-    ctx.font = '700 8.5px system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = isToday ? '#fff5b8' : isPast ? 'rgba(235, 240, 230, 0.78)' : '#ffffff';
+    ctx.font = '800 8.8px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText(String(d).padStart(2, '0'), cx + 4, cy + 8.5);
-    drawWeatherGlyph(ctx, wKind, cx + cellW - 11, cy + 20, 7.5);
+    drawWeatherGlyph(ctx, wKind, cx + cellW - 11.5, cy + 20.5, 9.2);
+  }
+
+  // Sleek 1-line Active Festival Order bar inside bottom of Calendar card
+  const order = getFestivalOrderStatus(world.calendar, world.inventory);
+  const ordX = calX + 10;
+  const ordY = calY + 109;
+  const ordW = calW - 20;
+  const ordH = 25;
+  ctx.fillStyle = order.completed ? 'rgba(72, 196, 120, 0.22)' : 'rgba(246, 195, 67, 0.13)';
+  roundRect(ctx, ordX, ordY, ordW, ordH, 6);
+  ctx.fill();
+  ctx.strokeStyle = order.completed ? 'rgba(126, 240, 168, 0.62)' : 'rgba(246, 195, 67, 0.45)';
+  ctx.lineWidth = 1.1;
+  ctx.stroke();
+
+  ctx.fillStyle = order.completed ? '#9ef7be' : '#ffe57f';
+  ctx.font = '800 8.8px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(order.label, ordX + 7, ordY + 12.5);
+
+  let ox = ordX + 102;
+  for (const it of order.items) {
+    const slotW = 84;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    roundRect(ctx, ox, ordY + 17.5, slotW - 6, 3.5, 1.8);
+    ctx.fill();
+    ctx.fillStyle = it.done ? '#7ef2a6' : '#f6c343';
+    roundRect(ctx, ox, ordY + 17.5, Math.max(4, (slotW - 6) * it.ratio), 3.5, 1.8);
+    ctx.fill();
+
+    ctx.fillStyle = it.done ? '#b8ffd0' : '#fff7e6';
+    ctx.font = '800 8.8px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`${it.short} ${it.have}/${it.target}${it.done ? ' ✓' : ''}`, ox, ordY + 9.5);
+    ox += slotW;
   }
 
   // =========================================================================
@@ -428,6 +471,13 @@ export function renderGardenHud(ctx, world, width = 1280, height = 720) {
   );
 
   // =========================================================================
+  // 2B. COMPACT SELECTED BED INSPECTOR (Shots 1 & 2 ONLY, clear of river & beds!)
+  // =========================================================================
+  if (!world.ui.marketOpen && !world.ui.calendarOpen) {
+    renderSelectedBedInspector(ctx, world, width);
+  }
+
+  // =========================================================================
   // 5. RIGHT-DOCKED SEED & HARVEST MARKET DRAWER (~36% WIDTH, SHOT 3)
   // =========================================================================
   if (world.ui.marketOpen) {
@@ -607,31 +657,110 @@ function renderMarketDrawer(ctx, world, season, hitboxes, width) {
   }
 }
 
+function renderSelectedBedInspector(ctx, world, width) {
+  const bed = world.beds[world.ui.selectedBedId ?? 5] ?? world.beds[5];
+  if (!bed) return;
+
+  const iw = 232;
+  const ih = 86;
+  const ix = width - iw - 14;
+  const iy = 70;
+  drawPanel(ctx, ix, iy, iw, ih, 11, 0.88);
+
+  const crop = bed.cropId ? getCropById(bed.cropId) : null;
+  const stageInfo = GROWTH_STAGES[bed.stage] ?? GROWTH_STAGES[0];
+  const moistPct = Math.round(bed.moisture * 100);
+  const richPct = Math.round((bed.soilRichness ?? 0.25) * 100);
+  const canPct = Math.round((world.watering.waterLevel / world.watering.maxWater) * 100);
+
+  if (crop) {
+    drawCropIcon(ctx, crop.id, ix + 20, iy + 19, 19);
+  }
+
+  ctx.fillStyle = '#fff9eb';
+  ctx.font = '800 12px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(crop ? crop.name : `Cedar Bed #${bed.id + 1}`, ix + (crop ? 35 : 12), iy + 18);
+
+  // Stage pill top-right
+  ctx.fillStyle = bed.stage >= 3 ? 'rgba(246, 195, 67, 0.28)' : 'rgba(126, 235, 168, 0.22)';
+  roundRect(ctx, ix + iw - 74, iy + 8, 64, 18, 6);
+  ctx.fill();
+  ctx.fillStyle = bed.stage >= 3 ? '#ffe57f' : '#9ef7be';
+  ctx.font = '800 9px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(crop ? `STAGE ${bed.stage + 1}/4` : 'EMPTY', ix + iw - 42, iy + 17.5);
+
+  // Stage description + Soil Richness
+  ctx.fillStyle = '#d6dec8';
+  ctx.font = '700 9.8px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(
+    crop ? `${stageInfo.label}  ·  Soil +${richPct}%` : `Rich Cedar Loam  ·  Soil +${richPct}%`,
+    ix + 12,
+    iy + 38,
+  );
+
+  // Moisture gauge bar
+  const mbX = ix + 12;
+  const mbY = iy + 49;
+  const mbW = 114;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+  roundRect(ctx, mbX, mbY, mbW, 7, 3.5);
+  ctx.fill();
+  ctx.fillStyle = bed.moisture >= 0.65 ? '#5ee6f5' : '#e0a958';
+  roundRect(ctx, mbX, mbY, Math.max(8, mbW * Math.min(1, bed.moisture)), 7, 3.5);
+  ctx.fill();
+
+  ctx.fillStyle = bed.moisture >= 0.65 ? '#8ef5ff' : '#ffd58a';
+  ctx.font = '800 9.5px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText(`MOISTURE ${moistPct}%`, ix + iw - 12, iy + 52.5);
+
+  // Watering Can / Bee status footer
+  ctx.fillStyle = bed.beeBoosted ? '#dfc4ff' : '#9ef2b8';
+  ctx.font = '700 9.5px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'left';
+  const statusLine = world.watering.pourTimer > 0
+    ? `Copper Can Pouring (${canPct}%) · +25%`
+    : bed.beeBoosted
+    ? `Bee Synergy ×2 · Can Ready (${canPct}%)`
+    : `Watering Can Ready (${canPct}%)`;
+  ctx.fillText(statusLine, ix + 12, iy + 72);
+}
+
 function renderSeasonChronicleCard(ctx, world, season, schedule, hitboxes, width) {
   const cw = 542;
   const ch = 514;
   const cx = width - cw - 14;
   const cy = 74;
-  drawPanel(ctx, cx, cy, cw, ch, 16, 0.92);
+  drawPanel(ctx, cx, cy, cw, ch, 16, 0.93);
 
-  // Header
+  const rankInfo = computeSeasonRank(world.calendar, world.beds, world.inventory);
+  const order = getFestivalOrderStatus(world.calendar, world.inventory);
+
+  // Header + Sharp Crimson-Gold RANK S · 4,820 PTS badge
   ctx.fillStyle = '#ffe57f';
-  ctx.font = '900 16px system-ui, -apple-system, sans-serif';
+  ctx.font = '900 15.5px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'left';
   const dayStr = String(world.calendar.day).padStart(2, '0');
   ctx.fillText(`${season.label} CHRONICLE  ·  DAY ${dayStr} / ${DAYS_PER_SEASON}`, cx + 18, cy + 25);
 
-  // Festival badge
-  ctx.fillStyle = 'rgba(242, 82, 68, 0.25)';
-  ctx.strokeStyle = '#ff8a7a';
-  ctx.lineWidth = 1.2;
-  roundRect(ctx, cx + cw - 178, cy + 13, 134, 22, 8);
+  const badgeW = 158;
+  const badgeX = cx + cw - badgeW - 44;
+  const rankGrad = ctx.createLinearGradient(badgeX, cy + 11, badgeX + badgeW, cy + 37);
+  rankGrad.addColorStop(0, '#9e1c30');
+  rankGrad.addColorStop(1, '#c93a2b');
+  ctx.fillStyle = rankGrad;
+  roundRect(ctx, badgeX, cy + 12, badgeW, 25, 8);
   ctx.fill();
+  ctx.strokeStyle = '#ffd54f';
+  ctx.lineWidth = 1.6;
   ctx.stroke();
-  ctx.fillStyle = '#ffd5c2';
-  ctx.font = '800 10px system-ui, -apple-system, sans-serif';
+  ctx.fillStyle = '#fff8dc';
+  ctx.font = '900 11px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(season.festivalName, cx + cw - 111, cy + 24.5);
+  ctx.fillText(`RANK ${rankInfo.rank}  ·  ${rankInfo.score.toLocaleString('en-US')} PTS`, badgeX + badgeW * 0.5, cy + 25);
 
   // Close button
   ctx.fillStyle = 'rgba(255,255,255,0.10)';
@@ -644,9 +773,9 @@ function renderSeasonChronicleCard(ctx, world, season, schedule, hitboxes, width
 
   // 1. Full 14-Day Season Calendar Grid (2 rows × 7 days)
   const gx = cx + 16;
-  const gy = cy + 48;
+  const gy = cy + 45;
   const cellW = 68;
-  const cellH = 54;
+  const cellH = 49;
   const gap = 5.5;
   for (let d = 1; d <= DAYS_PER_SEASON; d++) {
     const col = (d - 1) % 7;
@@ -658,35 +787,60 @@ function renderSeasonChronicleCard(ctx, world, season, schedule, hitboxes, width
     const wKind = schedule[d - 1] ?? 'SUNNY';
 
     ctx.fillStyle = isToday
-      ? 'rgba(246, 195, 67, 0.26)'
+      ? 'rgba(246, 195, 67, 0.30)'
       : isFest
-      ? 'rgba(242, 82, 68, 0.16)'
-      : 'rgba(255, 255, 255, 0.06)';
+      ? 'rgba(242, 82, 68, 0.20)'
+      : 'rgba(255, 250, 232, 0.09)';
     roundRect(ctx, dx, dy, cellW, cellH, 8);
     ctx.fill();
-    ctx.strokeStyle = isToday ? '#ffd54f' : isFest ? '#ff8a7a' : 'rgba(232, 194, 112, 0.25)';
+    ctx.strokeStyle = isToday ? '#ffd54f' : isFest ? '#ff8a7a' : 'rgba(232, 194, 112, 0.30)';
     ctx.lineWidth = isToday ? 2.0 : 1;
     ctx.stroke();
 
-    ctx.fillStyle = isToday ? '#ffe57f' : '#e8e4d5';
-    ctx.font = '800 10px system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = isToday ? '#ffe57f' : '#f2eee0';
+    ctx.font = '800 9.5px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(`D${String(d).padStart(2, '0')}`, dx + 6, dy + 12);
+    ctx.fillText(`D${String(d).padStart(2, '0')}`, dx + 6, dy + 11);
 
-    drawWeatherGlyph(ctx, wKind, dx + cellW * 0.5, dy + 28, 10);
+    drawWeatherGlyph(ctx, wKind, dx + cellW * 0.5, dy + 25.5, 10);
 
-    ctx.fillStyle = isFest ? '#ffb8a8' : '#b8c4bc';
+    ctx.fillStyle = isFest ? '#ffb8a8' : '#cbd4cc';
     ctx.font = '700 8.5px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     const dayTag = isFest ? 'FESTIVAL' : wKind === 'GOLDEN' ? 'GOLD' : wKind === 'BREEZE' ? 'WIND' : wKind;
-    ctx.fillText(dayTag, dx + cellW * 0.5, dy + 44);
+    ctx.fillText(dayTag, dx + cellW * 0.5, dy + 40.5);
   }
+
+  // 1B. FESTIVAL ORDER COMPLETE (×2 BONUS) CHECK PILL
+  const pillY = cy + 154;
+  const pillW = cw - 32;
+  const pillH = 24;
+  ctx.fillStyle = order.completed ? 'rgba(66, 194, 118, 0.22)' : 'rgba(246, 195, 67, 0.14)';
+  roundRect(ctx, cx + 16, pillY, pillW, pillH, 7);
+  ctx.fill();
+  ctx.strokeStyle = order.completed ? '#7ef2a6' : '#f6c343';
+  ctx.lineWidth = 1.3;
+  ctx.stroke();
+
+  const summaryItems = order.items.map((it) => `${it.short} ${it.have}/${it.target}`).join(' · ');
+  ctx.fillStyle = order.completed ? '#b0ffca' : '#ffe57f';
+  ctx.font = '800 10.5px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(
+    order.completed ? '✓  FESTIVAL ORDER: COMPLETE (×2 BONUS)' : `ACTIVE ORDER: ${order.label}`,
+    cx + 28,
+    pillY + 12.5,
+  );
+  ctx.fillStyle = '#fff9eb';
+  ctx.font = '700 10px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText(summaryItems, cx + cw - 28, pillY + 12.5);
 
   // 2. Season Harvest Value Sparkline (D1 → D14)
   const chartX = cx + 16;
-  const chartY = cy + 174;
+  const chartY = cy + 186;
   const chartW = cw - 32;
-  const chartH = 128;
+  const chartH = 122;
   ctx.fillStyle = 'rgba(12, 18, 16, 0.72)';
   roundRect(ctx, chartX, chartY, chartW, chartH, 10);
   ctx.fill();
@@ -701,20 +855,19 @@ function renderSeasonChronicleCard(ctx, world, season, schedule, hitboxes, width
   ctx.fillStyle = '#e8d7a8';
   ctx.font = '800 10.5px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText('SEASON HARVEST VALUE SPARKLINE (D1 → D14)', chartX + 12, chartY + 16);
+  ctx.fillText('SEASON HARVEST VALUE SPARKLINE (D1 → D14)', chartX + 12, chartY + 15);
 
   ctx.fillStyle = '#ffe57f';
   ctx.font = '800 11px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText(`TOTAL ${totalSeason.toLocaleString('en-US')}G  ·  PEAK ${maxVal.toLocaleString('en-US')}G`, chartX + chartW - 12, chartY + 16);
+  ctx.fillText(`TOTAL ${totalSeason.toLocaleString('en-US')}G  ·  PEAK ${maxVal.toLocaleString('en-US')}G`, chartX + chartW - 12, chartY + 15);
 
   // Plot area
   const px0 = chartX + 18;
   const px1 = chartX + chartW - 18;
-  const py0 = chartY + 34;
-  const py1 = chartY + chartH - 24;
+  const py0 = chartY + 32;
+  const py1 = chartY + chartH - 22;
 
-  // Subtle horizontal guide lines
   ctx.strokeStyle = 'rgba(255, 245, 215, 0.10)';
   ctx.lineWidth = 1;
   for (let i = 0; i <= 2; i++) {
@@ -731,7 +884,6 @@ function renderSeasonChronicleCard(ctx, world, season, schedule, hitboxes, width
     v,
   }));
 
-  // Gold translucent area fill under sparkline
   const areaGrad = ctx.createLinearGradient(0, py0, 0, py1);
   areaGrad.addColorStop(0, 'rgba(246, 195, 67, 0.42)');
   areaGrad.addColorStop(1, 'rgba(246, 195, 67, 0.02)');
@@ -743,7 +895,6 @@ function renderSeasonChronicleCard(ctx, world, season, schedule, hitboxes, width
   ctx.closePath();
   ctx.fill();
 
-  // Crisp gold sparkline stroke
   ctx.strokeStyle = '#ffd54f';
   ctx.lineWidth = 2.6;
   ctx.lineJoin = 'round';
@@ -754,7 +905,6 @@ function renderSeasonChronicleCard(ctx, world, season, schedule, hitboxes, width
   });
   ctx.stroke();
 
-  // Glowing data nodes
   for (let i = 0; i < pts.length; i++) {
     const p = pts[i];
     if (i + 1 > world.calendar.day) continue;
@@ -764,21 +914,20 @@ function renderSeasonChronicleCard(ctx, world, season, schedule, hitboxes, width
     ctx.fill();
   }
 
-  // Axis labels
   ctx.fillStyle = '#aeb8b0';
   ctx.font = '700 9px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText('D1', px0, chartY + chartH - 10);
+  ctx.fillText('D1', px0, chartY + chartH - 9);
   ctx.textAlign = 'center';
-  ctx.fillText('D7', (px0 + px1) * 0.5, chartY + chartH - 10);
+  ctx.fillText('D7', (px0 + px1) * 0.5, chartY + chartH - 9);
   ctx.textAlign = 'right';
-  ctx.fillText('D14 FESTIVAL', px1, chartY + chartH - 10);
+  ctx.fillText('D14 FESTIVAL', px1, chartY + chartH - 9);
 
   // 3. Three Botanical Ribbons (MASTER WATERER, FULL BLOOM, FESTIVAL PRIZE)
   const ribbons = evaluateBotanicalRibbons(world.calendar, world.beds);
-  const ribY = cy + 314;
+  const ribY = cy + 318;
   const ribW = 162;
-  const ribH = 114;
+  const ribH = 112;
   const ribGap = 12;
 
   ribbons.forEach((rib, idx) => {
@@ -790,11 +939,9 @@ function renderSeasonChronicleCard(ctx, world, season, schedule, hitboxes, width
     ctx.lineWidth = rib.earned ? 1.8 : 1;
     ctx.stroke();
 
-    // Illustrated gilded botanical rosette seal
     const scx = rx + ribW * 0.5;
-    const scy = ribY + 36;
+    const scy = ribY + 35;
     ctx.fillStyle = rib.earned ? rib.color : '#5c6662';
-    // Ribbon tails
     ctx.beginPath();
     ctx.moveTo(scx - 9, scy + 8);
     ctx.lineTo(scx - 14, scy + 26);
@@ -804,7 +951,6 @@ function renderSeasonChronicleCard(ctx, world, season, schedule, hitboxes, width
     ctx.lineTo(scx + 9, scy + 8);
     ctx.closePath();
     ctx.fill();
-    // Rosette medallion
     ctx.beginPath();
     ctx.arc(scx, scy, 15, 0, Math.PI * 2);
     ctx.fill();
@@ -818,11 +964,11 @@ function renderSeasonChronicleCard(ctx, world, season, schedule, hitboxes, width
 
     ctx.fillStyle = '#fff9eb';
     ctx.font = '800 10.5px system-ui, -apple-system, sans-serif';
-    ctx.fillText(rib.title, scx, ribY + 78);
+    ctx.fillText(rib.title, scx, ribY + 76);
 
     ctx.fillStyle = '#c8cfc4';
     ctx.font = '600 9.5px system-ui, -apple-system, sans-serif';
-    ctx.fillText(rib.subtitle, scx, ribY + 96);
+    ctx.fillText(rib.subtitle, scx, ribY + 94);
   });
 
   // 4. Interactive Action Buttons: NEXT SEASON [ENTER] & KEEP TENDING
