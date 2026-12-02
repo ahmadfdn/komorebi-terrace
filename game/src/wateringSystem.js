@@ -45,14 +45,12 @@ export function waterBed(world, bed, audio) {
   const wasDry = bed.moisture < 0.7;
   bed.moisture = 1.0;
   bed.wateredToday = true;
-  bed.soilRichness = Math.min(0.4, (bed.soilRichness ?? 0.2) + (wasDry ? 0.05 : 0.01));
 
   if (bed.cropId && bed.stage < 3 && wasDry) {
     bed.growthProgress += 0.25;
   }
 
   world.calendar.totalWaters += 1;
-  world.ui.selectedBedId = bed.id;
 
   // Position gardener cleanly facing the bed and trigger active pour arc
   const dx = bed.x - world.gardener.x;

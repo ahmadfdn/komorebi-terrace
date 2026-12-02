@@ -1,4 +1,7 @@
 // KOMOREBI TERRACE — Original Botanical Crop Catalog
+// 6 original heirloom crops, each with 4 unmistakable growth stages, seasonal affinities,
+// pollination synergies, and hand-inked palette tokens.
+
 export const GROWTH_STAGES = [
   { id: 0, key: 'seedling', label: 'Seedling', shortLabel: 'STG 1' },
   { id: 1, key: 'sprout', label: 'Leafy Sprout', shortLabel: 'STG 2' },

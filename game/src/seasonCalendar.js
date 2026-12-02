@@ -1,4 +1,7 @@
 // KOMOREBI TERRACE — Four-Season Calendar, Weather Schedule & Botanical Ribbons
+// 4 Seasons × 14 Days with deterministic weather forecasts, festival nights,
+// daily harvest gold sparkline history, and earnable ribbons.
+
 export const DAYS_PER_SEASON = 14;
 
 export const SEASONS = [
@@ -157,72 +160,6 @@ export function recordHarvestGold(calendar, amount) {
   const idx = Math.max(0, Math.min(DAYS_PER_SEASON - 1, calendar.day - 1));
   calendar.dailyHarvestGold[idx] += amount;
   calendar.totalGoldEarned += amount;
-}
-
-const FESTIVAL_ORDERS = {
-  SPRING: {
-    label: 'D14 FESTIVAL (×2)',
-    items: [
-      { cropId: 'sun_turnip', short: 'Turnip', target: 6 },
-      { cropId: 'ruby_berry', short: 'Ruby', target: 4 },
-    ],
-  },
-  SUMMER: {
-    label: 'D14 SOLSTICE (×2)',
-    items: [
-      { cropId: 'amber_pumpkin', short: 'Pumpkin', target: 4 },
-      { cropId: 'jade_melon', short: 'Melon', target: 3 },
-    ],
-  },
-  AUTUMN: {
-    label: 'D14 MAPLE (×2)',
-    items: [
-      { cropId: 'amber_pumpkin', short: 'Pumpkin', target: 6 },
-      { cropId: 'moon_lotus', short: 'Lotus', target: 3 },
-    ],
-  },
-  WINTER: {
-    label: 'D14 FROST (×2)',
-    items: [
-      { cropId: 'sun_turnip', short: 'Turnip', target: 5 },
-      { cropId: 'star_lavender', short: 'Lavender', target: 4 },
-    ],
-  },
-};
-
-export function getFestivalOrderStatus(calendar, inventory) {
-  const season = getCurrentSeason(calendar);
-  const spec = FESTIVAL_ORDERS[season.id] ?? FESTIVAL_ORDERS.SPRING;
-  const items = spec.items.map((req) => {
-    const have = inventory?.harvest?.[req.cropId]?.count ?? 0;
-    return {
-      ...req,
-      have,
-      ratio: Math.max(0, Math.min(1, have / req.target)),
-      done: have >= req.target,
-    };
-  });
-  return {
-    label: spec.label,
-    items,
-    completed: items.every((it) => it.done),
-  };
-}
-
-export function computeSeasonRank(calendar, beds, inventory) {
-  const seasonGold = calendar.dailyHarvestGold.reduce((a, b) => a + b, 0);
-  const ribbons = evaluateBotanicalRibbons(calendar, beds);
-  const earnedRibbons = ribbons.filter((r) => r.earned).length;
-  const order = getFestivalOrderStatus(calendar, inventory);
-  const score = Math.round(
-    seasonGold * 0.4 +
-    calendar.totalWaters * 16 +
-    calendar.totalHarvests * 14 +
-    earnedRibbons * 120 +
-    (order.completed ? 96 : 0),
-  );
-  const rank = score >= 4000 ? 'S' : score >= 2600 ? 'A' : score >= 1400 ? 'B' : 'C';
-  return { score, rank, orderCompleted: order.completed };
 }
 
 export function evaluateBotanicalRibbons(calendar, beds) {

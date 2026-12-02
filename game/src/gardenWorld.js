@@ -29,15 +29,19 @@ export function createRng(seed = 20261202) {
   };
 }
 
+// 12 lush raised cedar beds in 3 terraced rows flanking a central cobblestone garden path
 const BED_LAYOUT = [
+  // Row 0 — Upper Terrace
   { id: 0, row: 0, col: 0, x: 225, y: 242, w: 104, h: 66 },
   { id: 1, row: 0, col: 1, x: 355, y: 242, w: 104, h: 66 },
   { id: 2, row: 0, col: 2, x: 515, y: 242, w: 104, h: 66 },
   { id: 3, row: 0, col: 3, x: 645, y: 242, w: 104, h: 66 },
+  // Row 1 — Heart Terrace
   { id: 4, row: 1, col: 0, x: 225, y: 334, w: 104, h: 66 },
   { id: 5, row: 1, col: 1, x: 355, y: 334, w: 104, h: 66 },
   { id: 6, row: 1, col: 2, x: 515, y: 334, w: 104, h: 66 },
   { id: 7, row: 1, col: 3, x: 645, y: 334, w: 104, h: 66 },
+  // Row 2 — Lower Terrace
   { id: 8, row: 2, col: 0, x: 225, y: 426, w: 104, h: 66 },
   { id: 9, row: 2, col: 1, x: 355, y: 426, w: 104, h: 66 },
   { id: 10, row: 2, col: 2, x: 515, y: 426, w: 104, h: 66 },
@@ -65,7 +69,6 @@ export function createBed(spec) {
     growthProgress: 0,
     stage: 0,
     moisture: 0.2,
-    soilRichness: 0.25,
     wateredToday: false,
     beeBoosted: false,
     qualityStars: 1,
@@ -74,14 +77,13 @@ export function createBed(spec) {
   };
 }
 
-export function seedBedCrop(bed, cropId, stage, moisture = 0.9, beeBoosted = false, soilRichness = 0.25) {
+export function seedBedCrop(bed, cropId, stage, moisture = 0.9, beeBoosted = false) {
   const crop = getCropById(cropId);
   const stageRatios = [0.08, 0.42, 0.76, 1.0];
   bed.cropId = cropId;
   bed.growthProgress = crop.growthDays * (stageRatios[stage] ?? 0);
   bed.stage = stage;
   bed.moisture = moisture;
-  bed.soilRichness = soilRichness;
   bed.wateredToday = moisture >= 0.75;
   bed.beeBoosted = beeBoosted;
   bed.qualityStars = beeBoosted ? 3 : stage >= 3 ? 2 : 1;
@@ -309,9 +311,8 @@ export function advanceGardenDay(world, audio = null) {
       const crop = getCropById(bed.cropId);
       const inSeasonMul = isCropInSeason(crop, season.id) ? 1.15 : 0.78;
       const moistureMul = bed.moisture >= 0.7 ? 1.18 : 0.45;
-      const richnessMul = 1 + (bed.soilRichness ?? 0.2) * 0.5;
       const beeMul = bed.beeBoosted ? 1.25 : 1.0;
-      bed.growthProgress += 1.0 * inSeasonMul * moistureMul * richnessMul * beeMul * weather.growthBonus;
+      bed.growthProgress += 1.0 * inSeasonMul * moistureMul * beeMul * weather.growthBonus;
       bed.stage = computeGrowthStage(bed.growthProgress, crop.growthDays);
       if (bed.beeBoosted && bed.stage >= 2) {
         bed.qualityStars = 3;
@@ -453,18 +454,20 @@ export function applyStoryShotPreset(world, shotId) {
       jade_melon: { count: 0, bestStars: 2 },
     };
 
-    seedBedCrop(world.beds[0], 'sun_turnip', 3, 0.96, false);
-    seedBedCrop(world.beds[1], 'ruby_berry', 2, 0.94, true);
-    seedBedCrop(world.beds[2], 'star_lavender', 3, 0.96, true);
-    seedBedCrop(world.beds[3], 'moon_lotus', 2, 0.94, true);
-    seedBedCrop(world.beds[4], 'ruby_berry', 3, 0.98, false);
-    seedBedCrop(world.beds[5], 'sun_turnip', 1, 0.24, false);
-    seedBedCrop(world.beds[6], 'moon_lotus', 3, 0.98, true);
-    seedBedCrop(world.beds[7], 'ruby_berry', 1, 0.22, false);
-    seedBedCrop(world.beds[8], 'sun_turnip', 0, 0.92, false);
-    seedBedCrop(world.beds[9], 'star_lavender', 2, 0.94, true);
-    seedBedCrop(world.beds[10], 'ruby_berry', 0, 0.20, false);
-    seedBedCrop(world.beds[11], 'sun_turnip', 3, 0.96, false);
+    seedBedCrop(world.beds[0], 'sun_turnip', 3, 0.96, false);    // Ripe Sun-Turnip
+    seedBedCrop(world.beds[1], 'ruby_berry', 2, 0.94, true);     // Flowering Bud
+    seedBedCrop(world.beds[2], 'star_lavender', 3, 0.96, true);  // Ripe Star-Lavender
+    seedBedCrop(world.beds[3], 'moon_lotus', 2, 0.94, true);     // Flowering Moon-Lotus
+
+    seedBedCrop(world.beds[4], 'ruby_berry', 3, 0.98, false);    // Ripe Ruby Berry
+    seedBedCrop(world.beds[5], 'sun_turnip', 1, 0.24, false);    // Actively being watered!
+    seedBedCrop(world.beds[6], 'moon_lotus', 3, 0.98, true);     // Ripe Moon-Lotus
+    seedBedCrop(world.beds[7], 'ruby_berry', 1, 0.22, false);    // Dry Leafy Sprout (clear contrast!)
+
+    seedBedCrop(world.beds[8], 'sun_turnip', 0, 0.92, false);    // Stage 1 Seedling
+    seedBedCrop(world.beds[9], 'star_lavender', 2, 0.94, true);  // Stage 3 Flowering Bud
+    seedBedCrop(world.beds[10], 'ruby_berry', 0, 0.20, false);   // Dry Seedling
+    seedBedCrop(world.beds[11], 'sun_turnip', 3, 0.96, false);   // Ripe Sun-Turnip
 
     world.gardener.x = 424;
     world.gardener.y = 336;
@@ -479,8 +482,6 @@ export function applyStoryShotPreset(world, shotId) {
     waterBed(world, world.beds[5], null);
     world.watering.pourTimer = 0.58;
     world.beds[5].moisture = 1.0;
-    world.beds[5].soilRichness = 0.25;
-    world.ui.selectedBedId = 5;
     world.vfx.banners[0].x = world.beds[5].x - 24;
     world.vfx.banners[0].y = world.beds[5].y - 54;
     return;
@@ -510,17 +511,15 @@ export function applyStoryShotPreset(world, shotId) {
     seedBedCrop(world.beds[2], 'jade_melon', 3, 0.98, true);
     seedBedCrop(world.beds[3], 'moon_lotus', 3, 0.95, true);
 
-    seedBedCrop(world.beds[4], 'jade_melon', 2, 0.92, true, 0.30);
-    seedBedCrop(world.beds[5], 'amber_pumpkin', 3, 1.0, true, 0.35);
-    seedBedCrop(world.beds[6], 'star_lavender', 3, 1.0, true, 0.35);
-    seedBedCrop(world.beds[7], 'amber_pumpkin', 3, 0.96, true, 0.30);
+    seedBedCrop(world.beds[4], 'jade_melon', 2, 0.92, true);
+    seedBedCrop(world.beds[5], 'amber_pumpkin', 3, 1.0, true);
+    seedBedCrop(world.beds[6], 'star_lavender', 3, 1.0, true);
+    seedBedCrop(world.beds[7], 'amber_pumpkin', 3, 0.96, true);
 
-    seedBedCrop(world.beds[8], 'ruby_berry', 3, 0.94, false, 0.25);
-    seedBedCrop(world.beds[9], 'jade_melon', 3, 0.98, true, 0.30);
-    seedBedCrop(world.beds[10], 'amber_pumpkin', 2, 0.24, true, 0.20);
-    seedBedCrop(world.beds[11], 'star_lavender', 2, 0.95, true, 0.30);
-
-    world.ui.selectedBedId = 5;
+    seedBedCrop(world.beds[8], 'ruby_berry', 3, 0.94, false);
+    seedBedCrop(world.beds[9], 'jade_melon', 3, 0.98, true);
+    seedBedCrop(world.beds[10], 'amber_pumpkin', 2, 0.90, true);
+    seedBedCrop(world.beds[11], 'star_lavender', 2, 0.95, true);
 
     world.gardener.x = 434;
     world.gardener.y = 338;
@@ -620,7 +619,7 @@ export function applyStoryShotPreset(world, shotId) {
     world.inventory.selectedSlot = 'watering_can';
     world.inventory.seeds = { sun_turnip: 4, ruby_berry: 6, moon_lotus: 5, amber_pumpkin: 4, star_lavender: 5, jade_melon: 3 };
     world.inventory.harvest = {
-      sun_turnip: { count: 6, bestStars: 3 },
+      sun_turnip: { count: 5, bestStars: 3 },
       ruby_berry: { count: 6, bestStars: 3 },
       moon_lotus: { count: 4, bestStars: 3 },
       amber_pumpkin: { count: 2, bestStars: 3 },
