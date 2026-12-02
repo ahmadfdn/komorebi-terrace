@@ -3,7 +3,7 @@
 // top-left 14-day Season Calendar widget, right-docked Seed & Harvest Market,
 // and right-docked Season Calendar & Harvest Chronicle Card.
 
-import { CROP_CATALOG, getCropById, GROWTH_STAGES, isCropInSeason } from './cropCatalog.js';
+import { CROP_CATALOG, isCropInSeason } from './cropCatalog.js';
 import {
   getNonEmptyHarvestItems,
   getSeedPrice,
@@ -123,17 +123,14 @@ export function renderGardenHud(ctx, world, width = 1280, height = 720) {
   ctx.save();
   ctx.textBaseline = 'middle';
 
-  // =========================================================================
-  // 1. TOP-LEFT CRISPER SEASON CALENDAR + ACTIVE FESTIVAL ORDER STRIP
-  // =========================================================================
+  // 1. TOP-LEFT ULTRA-CLEAN CRISP 14-DAY SEASON CALENDAR WIDGET
   const calX = 14;
   const calY = 12;
-  const calW = 296;
-  const calH = 142;
-  drawPanel(ctx, calX, calY, calW, calH, 12, 0.90);
+  const calW = 290;
+  const calH = 114;
+  drawPanel(ctx, calX, calY, calW, calH, 12, 0.88);
   hitboxes.push({ id: 'toggle_calendar', x: calX, y: calY, w: calW, h: calH });
 
-  // Season pill + Day counter
   ctx.fillStyle = season.accent;
   roundRect(ctx, calX + 10, calY + 9, 68, 20, 6);
   ctx.fill();
@@ -148,19 +145,17 @@ export function renderGardenHud(ctx, world, width = 1280, height = 720) {
   const dayStr = String(world.calendar.day).padStart(2, '0');
   ctx.fillText(`DAY ${dayStr} / ${DAYS_PER_SEASON}`, calX + 86, calY + 19.5);
 
-  // Weather icon + compact label on right
   drawWeatherGlyph(ctx, weather.id, calX + calW - 76, calY + 19, 11);
   ctx.fillStyle = '#ffe9a8';
   ctx.font = '800 10px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'right';
   ctx.fillText(weather.short === 'FEST' ? 'FESTIVAL' : weather.short === 'GOLD' ? 'GOLDEN' : weather.short, calX + calW - 12, calY + 19.5);
 
-  // Brighter, razor-sharp 14-day mini calendar grid (2 rows × 7 days)
-  const gridX = calX + 11;
+  const gridX = calX + 10;
   const gridY = calY + 36;
-  const cellW = 36;
+  const cellW = 35.5;
   const cellH = 32;
-  const cellGap = 3.6;
+  const cellGap = 3.5;
 
   for (let d = 1; d <= DAYS_PER_SEASON; d++) {
     const col = (d - 1) % 7;
@@ -180,11 +175,7 @@ export function renderGardenHud(ctx, world, width = 1280, height = 720) {
       : 'rgba(255, 250, 232, 0.16)';
     roundRect(ctx, cx, cy, cellW, cellH, 5.5);
     ctx.fill();
-    ctx.strokeStyle = isToday
-      ? '#ffe066'
-      : wKind === 'FESTIVAL'
-      ? '#ff8a7a'
-      : 'rgba(255, 248, 224, 0.28)';
+    ctx.strokeStyle = isToday ? '#ffe066' : wKind === 'FESTIVAL' ? '#ff8a7a' : 'rgba(255, 248, 224, 0.28)';
     ctx.lineWidth = isToday ? 2.0 : 1.1;
     ctx.stroke();
 
@@ -195,44 +186,7 @@ export function renderGardenHud(ctx, world, width = 1280, height = 720) {
     drawWeatherGlyph(ctx, wKind, cx + cellW - 11.5, cy + 20.5, 9.2);
   }
 
-  // Sleek 1-line Active Festival Order bar inside bottom of Calendar card
-  const order = getFestivalOrderStatus(world.calendar, world.inventory);
-  const ordX = calX + 10;
-  const ordY = calY + 109;
-  const ordW = calW - 20;
-  const ordH = 25;
-  ctx.fillStyle = order.completed ? 'rgba(72, 196, 120, 0.22)' : 'rgba(246, 195, 67, 0.13)';
-  roundRect(ctx, ordX, ordY, ordW, ordH, 6);
-  ctx.fill();
-  ctx.strokeStyle = order.completed ? 'rgba(126, 240, 168, 0.62)' : 'rgba(246, 195, 67, 0.45)';
-  ctx.lineWidth = 1.1;
-  ctx.stroke();
-
-  ctx.fillStyle = order.completed ? '#9ef7be' : '#ffe57f';
-  ctx.font = '800 8.8px system-ui, -apple-system, sans-serif';
-  ctx.textAlign = 'left';
-  ctx.fillText(order.label, ordX + 7, ordY + 12.5);
-
-  let ox = ordX + 102;
-  for (const it of order.items) {
-    const slotW = 84;
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
-    roundRect(ctx, ox, ordY + 17.5, slotW - 6, 3.5, 1.8);
-    ctx.fill();
-    ctx.fillStyle = it.done ? '#7ef2a6' : '#f6c343';
-    roundRect(ctx, ox, ordY + 17.5, Math.max(4, (slotW - 6) * it.ratio), 3.5, 1.8);
-    ctx.fill();
-
-    ctx.fillStyle = it.done ? '#b8ffd0' : '#fff7e6';
-    ctx.font = '800 8.8px system-ui, -apple-system, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText(`${it.short} ${it.have}/${it.target}${it.done ? ' ✓' : ''}`, ox, ordY + 9.5);
-    ox += slotW;
-  }
-
-  // =========================================================================
   // 2. TOP-RIGHT TREASURY, WATER CAN GAUGE & QUICK ACTION PILLS
-  // =========================================================================
   const topW = 472;
   const topX = width - topW - 14;
   const topY = 12;
@@ -294,9 +248,7 @@ export function renderGardenHud(ctx, world, width = 1280, height = 720) {
     hitboxes.push({ id: pill.id, x: pill.x, y: topY + 11, w: pill.w, h: 30 });
   }
 
-  // =========================================================================
   // 3. BOTTOM-CENTER SEED & HARVEST INVENTORY BAR
-  // =========================================================================
   const dockW = 1148;
   const dockH = 82;
   const dockX = (width - dockW) * 0.5;
@@ -449,9 +401,7 @@ export function renderGardenHud(ctx, world, width = 1280, height = 720) {
     }
   }
 
-  // =========================================================================
   // 4. RAZOR-THIN 1-LINE CONTROL BAR AT BOTTOM EDGE
-  // =========================================================================
   ctx.fillStyle = 'rgba(14, 20, 18, 0.86)';
   ctx.fillRect(0, height - 24, width, 24);
   ctx.strokeStyle = 'rgba(232, 194, 112, 0.35)';
@@ -470,23 +420,9 @@ export function renderGardenHud(ctx, world, width = 1280, height = 720) {
     height - 11.5,
   );
 
-  // =========================================================================
-  // 2B. COMPACT SELECTED BED INSPECTOR (Shots 1 & 2 ONLY, clear of river & beds!)
-  // =========================================================================
-  if (!world.ui.marketOpen && !world.ui.calendarOpen) {
-    renderSelectedBedInspector(ctx, world, width);
-  }
-
-  // =========================================================================
-  // 5. RIGHT-DOCKED SEED & HARVEST MARKET DRAWER (~36% WIDTH, SHOT 3)
-  // =========================================================================
   if (world.ui.marketOpen) {
     renderMarketDrawer(ctx, world, season, hitboxes, width);
   }
-
-  // =========================================================================
-  // 6. RIGHT-DOCKED SEASON CALENDAR & HARVEST CHRONICLE CARD (~42% WIDTH, SHOT 4)
-  // =========================================================================
   if (world.ui.calendarOpen) {
     renderSeasonChronicleCard(ctx, world, season, schedule, hitboxes, width);
   }
@@ -655,78 +591,6 @@ function renderMarketDrawer(ctx, world, season, hitboxes, width) {
   if (totalValue > 0) {
     hitboxes.push({ id: 'sell_all', x: mx + 14, y: sellBtnY, w: sellBtnW, h: 34 });
   }
-}
-
-function renderSelectedBedInspector(ctx, world, width) {
-  const bed = world.beds[world.ui.selectedBedId ?? 5] ?? world.beds[5];
-  if (!bed) return;
-
-  const iw = 232;
-  const ih = 86;
-  const ix = width - iw - 14;
-  const iy = 70;
-  drawPanel(ctx, ix, iy, iw, ih, 11, 0.88);
-
-  const crop = bed.cropId ? getCropById(bed.cropId) : null;
-  const stageInfo = GROWTH_STAGES[bed.stage] ?? GROWTH_STAGES[0];
-  const moistPct = Math.round(bed.moisture * 100);
-  const richPct = Math.round((bed.soilRichness ?? 0.25) * 100);
-  const canPct = Math.round((world.watering.waterLevel / world.watering.maxWater) * 100);
-
-  if (crop) {
-    drawCropIcon(ctx, crop.id, ix + 20, iy + 19, 19);
-  }
-
-  ctx.fillStyle = '#fff9eb';
-  ctx.font = '800 12px system-ui, -apple-system, sans-serif';
-  ctx.textAlign = 'left';
-  ctx.fillText(crop ? crop.name : `Cedar Bed #${bed.id + 1}`, ix + (crop ? 35 : 12), iy + 18);
-
-  // Stage pill top-right
-  ctx.fillStyle = bed.stage >= 3 ? 'rgba(246, 195, 67, 0.28)' : 'rgba(126, 235, 168, 0.22)';
-  roundRect(ctx, ix + iw - 74, iy + 8, 64, 18, 6);
-  ctx.fill();
-  ctx.fillStyle = bed.stage >= 3 ? '#ffe57f' : '#9ef7be';
-  ctx.font = '800 9px system-ui, -apple-system, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(crop ? `STAGE ${bed.stage + 1}/4` : 'EMPTY', ix + iw - 42, iy + 17.5);
-
-  // Stage description + Soil Richness
-  ctx.fillStyle = '#d6dec8';
-  ctx.font = '700 9.8px system-ui, -apple-system, sans-serif';
-  ctx.textAlign = 'left';
-  ctx.fillText(
-    crop ? `${stageInfo.label}  ·  Soil +${richPct}%` : `Rich Cedar Loam  ·  Soil +${richPct}%`,
-    ix + 12,
-    iy + 38,
-  );
-
-  // Moisture gauge bar
-  const mbX = ix + 12;
-  const mbY = iy + 49;
-  const mbW = 114;
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-  roundRect(ctx, mbX, mbY, mbW, 7, 3.5);
-  ctx.fill();
-  ctx.fillStyle = bed.moisture >= 0.65 ? '#5ee6f5' : '#e0a958';
-  roundRect(ctx, mbX, mbY, Math.max(8, mbW * Math.min(1, bed.moisture)), 7, 3.5);
-  ctx.fill();
-
-  ctx.fillStyle = bed.moisture >= 0.65 ? '#8ef5ff' : '#ffd58a';
-  ctx.font = '800 9.5px system-ui, -apple-system, sans-serif';
-  ctx.textAlign = 'right';
-  ctx.fillText(`MOISTURE ${moistPct}%`, ix + iw - 12, iy + 52.5);
-
-  // Watering Can / Bee status footer
-  ctx.fillStyle = bed.beeBoosted ? '#dfc4ff' : '#9ef2b8';
-  ctx.font = '700 9.5px system-ui, -apple-system, sans-serif';
-  ctx.textAlign = 'left';
-  const statusLine = world.watering.pourTimer > 0
-    ? `Copper Can Pouring (${canPct}%) · +25%`
-    : bed.beeBoosted
-    ? `Bee Synergy ×2 · Can Ready (${canPct}%)`
-    : `Watering Can Ready (${canPct}%)`;
-  ctx.fillText(statusLine, ix + 12, iy + 72);
 }
 
 function renderSeasonChronicleCard(ctx, world, season, schedule, hitboxes, width) {

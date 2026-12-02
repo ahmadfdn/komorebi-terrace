@@ -1,7 +1,4 @@
 // KOMOREBI TERRACE — Seed Satchel, Harvest Basket & Seasonal Market
-// Single source of truth for equipped tools, seed counts, star-rated harvested produce,
-// gold treasury, and live market buy/sell operations so HUD and Market stay 100% synced.
-
 import { CROP_CATALOG, getCropById, isCropInSeason, starMultiplier } from './cropCatalog.js';
 import { getCurrentSeason, recordHarvestGold } from './seasonCalendar.js';
 import { spawnFloatingBanner } from './vfxParticles.js';

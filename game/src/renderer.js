@@ -1,12 +1,6 @@
 // KOMOREBI TERRACE — Hand-Inked Ghibli × Storybook Botanical 2D Renderer
-// Renders the sunlit riverside terrace at 1280×720 (~1.35× zoomed framing):
-// multi-tiered sakura/maple trees, curved turquoise koi canal & stone bridge,
-// glowing wooden glasshouse, 12 raised cedar beds with dry vs wet glistening soil,
-// 6 illustrated crops × 4 growth stages, zoomed-in gardener with gleaming copper
-// watering can pouring shimmering droplets, golden bees, butterflies, lanterns, and komorebi sunbeams.
-
 import { getCropById } from './cropCatalog.js';
-import { BEE_SKEP_POS, BRIDGE_POS, GLASSHOUSE_POS, LANTERN_POSTS, WATER_WELL_POS } from './gardenWorld.js';
+import { BEE_SKEP_POS, GLASSHOUSE_POS, LANTERN_POSTS, WATER_WELL_POS } from './gardenWorld.js';
 import { getCurrentSeason, getWeatherForDay } from './seasonCalendar.js';
 
 const INK = '#261d18';
@@ -454,12 +448,13 @@ function drawCobblestoneWalkways(ctx, isTwilight) {
       drawStone(435 - ox * 0.8 + 16, sy + 7, 10, 6.5, 0.15, palette[(i + 1) % 3]);
     }
   }
-  // Horizontal walkway leading to the arched stone bridge & well
-  for (let i = 0; i < 12; i++) {
-    const sx = 458 + i * 24;
-    const sy = 196 - i * 2.2;
-    drawStone(sx, sy, 11, 7, -0.08, palette[i % 3]);
-  }
+  const bridgePath = [
+    [462, 196], [488, 195], [514, 194], [540, 193],
+    [566, 191], [592, 189], [616, 186],
+  ];
+  bridgePath.forEach(([sx, sy], i) => {
+    drawStone(sx, sy, 11, 7, -0.05, palette[i % 3]);
+  });
   // Walkway between row 0/1 and row 1/2
   for (let col = 0; col < 15; col++) {
     const sx = 165 + col * 38;
@@ -507,10 +502,10 @@ function drawKoiCanalAndBridge(ctx, world, isTwilight, isGolden) {
   ctx.stroke();
 
   // Animated water caustic shimmer ribbons
-  ctx.strokeStyle = isTwilight ? 'rgba(145, 232, 255, 0.25)' : 'rgba(225, 255, 255, 0.45)';
+  ctx.strokeStyle = isTwilight ? 'rgba(145, 232, 255, 0.24)' : 'rgba(225, 255, 255, 0.48)';
   ctx.lineWidth = 2.2;
-  for (let i = 0; i < 14; i++) {
-    const baseT = ((i / 14) + world.time * 0.03) % 1;
+  for (let i = 0; i < 16; i++) {
+    const baseT = ((i / 16) + world.time * 0.03) % 1;
     const p1 = sampleCanal(baseT);
     const p2 = sampleCanal(Math.min(0.999, baseT + 0.045));
     const wave = Math.sin(world.time * 3 + i * 1.7) * 9;
@@ -520,7 +515,57 @@ function drawKoiCanalAndBridge(ctx, world, isTwilight, isGolden) {
     ctx.stroke();
   }
 
-  // Swimming hand-inked Koi fish along the canal
+  // Mossy riverstones & emerald moss tufts hugging the canal embankments
+  for (let i = 1; i < 18; i++) {
+    const pt = sampleCanal(i / 18);
+    const pNext = sampleCanal(Math.min(0.999, i / 18 + 0.02));
+    const ang = Math.atan2(pNext.y - pt.y, pNext.x - pt.x);
+    const nx = -Math.sin(ang);
+    const ny = Math.cos(ang);
+    const side = i % 2 === 0 ? 1 : -1;
+    const rx = pt.x + nx * side * 44;
+    const ry = pt.y + ny * side * 44;
+    ctx.fillStyle = isTwilight ? '#4c5b63' : i % 3 === 0 ? '#a89f8b' : '#c9be9e';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(rx, ry, 7 + (i % 3) * 2, 4.5 + (i % 2) * 1.5, ang, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    if (i % 3 !== 0) {
+      ctx.fillStyle = isTwilight ? '#2e614e' : '#58a656';
+      ctx.beginPath();
+      ctx.ellipse(rx - side * 2, ry - 2, 4.5, 2.5, ang, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Blossom Festival Night: warm golden lantern reflections shimmering on the dark koi river
+  if (isTwilight) {
+    const reflTs = [0.09, 0.17, 0.26, 0.42, 0.62];
+    reflTs.forEach((rt, idx) => {
+      const rp = sampleCanal(rt);
+      const shimmer = Math.sin(world.time * 3.2 + idx * 1.8) * 5;
+      const rg = ctx.createRadialGradient(rp.x + shimmer, rp.y, 2, rp.x, rp.y, 38);
+      rg.addColorStop(0, 'rgba(255, 228, 138, 0.78)');
+      rg.addColorStop(0.5, 'rgba(255, 168, 76, 0.34)');
+      rg.addColorStop(1, 'rgba(255, 140, 60, 0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.ellipse(rp.x + shimmer * 0.4, rp.y, 34, 20, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 240, 178, 0.78)';
+      ctx.lineWidth = 1.8;
+      for (let s = -1; s <= 1; s++) {
+        ctx.beginPath();
+        ctx.moveTo(rp.x - 16 + shimmer * 0.5, rp.y + s * 6);
+        ctx.lineTo(rp.x + 16 + shimmer * 0.5, rp.y + s * 6);
+        ctx.stroke();
+      }
+    });
+  }
+
+  // Vibrant hand-inked Koi fish with calico markings, fins & trailing concentric water ripples!
   for (const fish of world.pollinators.koi) {
     const p = sampleCanal(fish.t);
     const pNext = sampleCanal((fish.t + 0.02) % 1);
@@ -533,38 +578,60 @@ function drawKoiCanalAndBridge(ctx, world, isTwilight, isGolden) {
     ctx.save();
     ctx.translate(fx, fy);
     ctx.rotate(angle);
-    ctx.scale(fish.size, fish.size);
+    ctx.scale(fish.size * 1.15, fish.size * 1.15);
+
+    // Trailing water ripples gliding behind the swimming koi
+    ctx.strokeStyle = isTwilight ? 'rgba(182, 240, 255, 0.38)' : 'rgba(235, 255, 255, 0.62)';
+    ctx.lineWidth = 1.1;
+    for (let r = 1; r <= 3; r++) {
+      ctx.beginPath();
+      ctx.arc(-8 - r * 5.5, 0, 4.5 + r * 3.2, -0.75, 0.75);
+      ctx.stroke();
+    }
 
     // Subtle underwater shadow
-    ctx.fillStyle = 'rgba(10, 42, 54, 0.35)';
+    ctx.fillStyle = 'rgba(8, 36, 48, 0.34)';
     ctx.beginPath();
-    ctx.ellipse(-2, 4, 11, 4.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(-2, 4.2, 12, 4.8, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Swishing tail fin
-    const wag = Math.sin(fish.phase) * 3.5;
-    ctx.fillStyle = fish.primary;
+    // Flowing pectoral fins
+    ctx.fillStyle = 'rgba(255, 248, 232, 0.78)';
     ctx.beginPath();
-    ctx.moveTo(-8, 0);
-    ctx.lineTo(-16, -4 + wag);
-    ctx.lineTo(-14, wag * 0.5);
-    ctx.lineTo(-16, 4 + wag);
+    ctx.ellipse(2, -5.2, 4.2, 2.2, -0.5, 0, Math.PI * 2);
+    ctx.ellipse(2, 5.2, 4.2, 2.2, 0.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Swishing split tail fin
+    const wag = Math.sin(fish.phase) * 3.8;
+    ctx.fillStyle = fish.primary;
+    ctx.strokeStyle = 'rgba(38, 29, 24, 0.55)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(-8.5, 0);
+    ctx.lineTo(-17.5, -4.6 + wag);
+    ctx.lineTo(-14.5, wag * 0.45);
+    ctx.lineTo(-17.5, 4.6 + wag);
     ctx.closePath();
     ctx.fill();
+    ctx.stroke();
 
-    // Koi body + calico markings
+    // Koi body + vibrant orange/white calico spots + ink contour
+    ctx.fillStyle = fish.primary;
     ctx.beginPath();
-    ctx.ellipse(0, 0, 10, 4.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 10.8, 4.4, 0, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
     ctx.fillStyle = fish.spot;
     ctx.beginPath();
-    ctx.ellipse(2, -0.6, 4.2, 2.5, 0.2, 0, Math.PI * 2);
+    ctx.ellipse(2.6, -0.7, 4.6, 2.6, 0.18, 0, Math.PI * 2);
+    ctx.ellipse(-4.2, 0.8, 2.8, 1.9, -0.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
 
-  // Floating lily pads with pink/cream water blossoms
-  const padTs = [0.16, 0.34, 0.58, 0.78];
+  // Floating lily-pad clusters with layered pink & ivory lotus blossoms
+  const padTs = [0.15, 0.34, 0.58, 0.78];
   padTs.forEach((pt, idx) => {
     const p = sampleCanal(pt);
     const ox = idx % 2 === 0 ? -18 : 16;
@@ -574,76 +641,183 @@ function drawKoiCanalAndBridge(ctx, world, isTwilight, isGolden) {
     ctx.strokeStyle = INK;
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.arc(0, 0, 9.5, 0.25, Math.PI * 1.9);
+    ctx.arc(0, 0, 10.5, 0.25, Math.PI * 1.9);
     ctx.lineTo(0, 0);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    // Companion smaller lily pad
+    ctx.fillStyle = isTwilight ? '#245c49' : '#58b874';
+    ctx.beginPath();
+    ctx.arc(10, 6, 6, 0.5, Math.PI * 2.1);
+    ctx.lineTo(10, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
     if (idx % 2 === 1) {
-      ctx.fillStyle = '#ffd9e6';
-      ctx.beginPath();
-      ctx.arc(1, -2, 3.8, 0, Math.PI * 2);
-      ctx.fill();
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2;
+        ctx.fillStyle = k % 2 === 0 ? '#ffd4e5' : '#fff4f8';
+        ctx.beginPath();
+        ctx.ellipse(1 + Math.cos(a) * 3.5, -2 + Math.sin(a) * 2.5, 3.2, 1.9, a, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.fillStyle = '#ffe57f';
       ctx.beginPath();
-      ctx.arc(1, -2, 1.5, 0, Math.PI * 2);
+      ctx.arc(1, -2, 2.0, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
   });
 
-  // Arched Mossy Stone Bridge spanning the upper-right canal bend
-  ctx.save();
-  ctx.translate(BRIDGE_POS.x, BRIDGE_POS.y);
-  ctx.rotate(-0.62);
+  // Charming Turning Wooden Water-Wheel nestled along the turquoise koi stream!
+  drawTurningWaterWheel(ctx, 818, 286, world.time, isTwilight);
 
-  // Bridge shadow on water
-  ctx.fillStyle = 'rgba(10, 32, 42, 0.35)';
-  roundRectPath(ctx, -46, -16, 92, 40, 10);
+  // Full bank-to-bank wooden footbridge oriented perpendicular to the koi stream
+  const bT = 0.29;
+  const bC = sampleCanal(bT);
+  const bPrev = sampleCanal(bT - 0.015);
+  const bNext = sampleCanal(bT + 0.015);
+  const bridgeAngle = Math.atan2(bNext.y - bPrev.y, bNext.x - bPrev.x) - Math.PI * 0.5;
+  const halfSpan = 60;
+
+  ctx.save();
+  ctx.translate(bC.x, bC.y);
+  ctx.rotate(bridgeAngle);
+
+  ctx.fillStyle = 'rgba(10, 32, 42, 0.34)';
+  roundRectPath(ctx, -halfSpan + 8, -14, (halfSpan - 8) * 2, 36, 8);
   ctx.fill();
 
-  // Arched stone deck
-  const deckGrad = ctx.createLinearGradient(-44, 0, 44, 0);
-  deckGrad.addColorStop(0, isTwilight ? '#646e75' : '#cfc2a7');
-  deckGrad.addColorStop(0.5, isTwilight ? '#7d8a92' : '#efe3c8');
-  deckGrad.addColorStop(1, isTwilight ? '#5b656c' : '#c4b69a');
+  ctx.fillStyle = isTwilight ? '#545e66' : '#afa38c';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.8;
+  roundRectPath(ctx, -halfSpan - 5, -21, 15, 42, 5);
+  ctx.fill();
+  ctx.stroke();
+  roundRectPath(ctx, halfSpan - 10, -21, 15, 42, 5);
+  ctx.fill();
+  ctx.stroke();
+
+  const deckGrad = ctx.createLinearGradient(-halfSpan, 0, halfSpan, 0);
+  deckGrad.addColorStop(0, isTwilight ? '#69442e' : '#b87646');
+  deckGrad.addColorStop(0.5, isTwilight ? '#85583c' : '#dfa066');
+  deckGrad.addColorStop(1, isTwilight ? '#613f2a' : '#ad6c3e');
   ctx.fillStyle = deckGrad;
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2;
-  roundRectPath(ctx, -46, -20, 92, 36, 8);
+  roundRectPath(ctx, -halfSpan, -17, halfSpan * 2, 34, 6);
   ctx.fill();
   ctx.stroke();
 
-  // Stone plank lines
-  ctx.strokeStyle = 'rgba(54,43,35,0.45)';
-  ctx.lineWidth = 1.2;
-  for (let sx = -32; sx <= 32; sx += 16) {
+  ctx.strokeStyle = 'rgba(42, 26, 16, 0.48)';
+  ctx.lineWidth = 1.25;
+  for (let sx = -halfSpan + 11; sx <= halfSpan - 11; sx += 11) {
     ctx.beginPath();
-    ctx.moveTo(sx, -19);
-    ctx.lineTo(sx, 15);
+    ctx.moveTo(sx, -16);
+    ctx.lineTo(sx, 16);
     ctx.stroke();
   }
 
-  // Warm cedar bridge rails & vermilion finials
-  ctx.fillStyle = isTwilight ? '#70432c' : '#a85b34';
+  ctx.fillStyle = isTwilight ? '#573320' : '#8f4c26';
   ctx.strokeStyle = INK;
   ctx.lineWidth = 1.6;
-  roundRectPath(ctx, -48, -23, 96, 6, 3);
+  roundRectPath(ctx, -halfSpan - 2, -21, halfSpan * 2 + 4, 6, 3);
   ctx.fill();
   ctx.stroke();
-  roundRectPath(ctx, -48, 13, 96, 6, 3);
+  roundRectPath(ctx, -halfSpan - 2, 15, halfSpan * 2 + 4, 6, 3);
   ctx.fill();
   ctx.stroke();
 
-  for (const px of [-42, 0, 42]) {
-    for (const py of [-21, 15]) {
-      ctx.fillStyle = '#e8b648';
+  for (const px of [-halfSpan, -halfSpan * 0.35, halfSpan * 0.35, halfSpan]) {
+    for (const py of [-18, 18]) {
+      ctx.fillStyle = '#f0be4a';
       ctx.beginPath();
-      ctx.arc(px, py, 3.8, 0, Math.PI * 2);
+      ctx.arc(px, py, 3.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
   }
+  ctx.restore();
+  ctx.restore();
+}
+
+function drawTurningWaterWheel(ctx, x, y, time, isTwilight) {
+  ctx.save();
+  ctx.translate(x, y);
+
+  // Churning white water-foam ripples & splash spray where paddles dip into the turquoise stream
+  const splashPulse = Math.sin(time * 5.2) * 2.4;
+  ctx.fillStyle = isTwilight ? 'rgba(205, 244, 255, 0.52)' : 'rgba(240, 254, 255, 0.78)';
+  ctx.beginPath();
+  ctx.ellipse(-18, 16, 18 + splashPulse * 0.6, 6.5, -0.25, 0, Math.PI * 2);
+  ctx.ellipse(-10, 22, 12, 4.5, -0.15, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Sparkling splash spray beads
+  for (let i = 0; i < 6; i++) {
+    const a = -0.3 + i * 0.45 + (time * 2.5) % 0.6;
+    const sx = -16 + Math.cos(a) * (10 + (i % 3) * 5);
+    const sy = 14 - Math.abs(Math.sin(a * 2 + time * 4)) * 12;
+    ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#96f2ff';
+    ctx.beginPath();
+    ctx.arc(sx, sy, 1.8 + (i % 2) * 0.7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Stone mill pier anchored on the right mossy bank
+  ctx.fillStyle = isTwilight ? '#525e66' : '#b5aa94';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.6;
+  roundRectPath(ctx, 4, -8, 22, 26, 4);
+  ctx.fill();
+  ctx.stroke();
+
+  // Rotating wooden water-wheel (perspective-tilted ellipse along stream edge)
+  ctx.save();
+  ctx.translate(-2, 0);
+  const rot = time * 1.15;
+
+  // Outer cedar wheel rim
+  ctx.strokeStyle = isTwilight ? '#69412b' : '#9c5b32';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 14, 24, -0.12, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // 8 turning wooden paddles & spokes
+  for (let i = 0; i < 8; i++) {
+    const a = rot + (i / 8) * Math.PI * 2;
+    const px = Math.cos(a) * 14;
+    const py = Math.sin(a) * 24;
+    ctx.strokeStyle = isTwilight ? '#5c3622' : '#854925';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(px, py);
+    ctx.stroke();
+
+    // Angled wooden paddle bucket
+    ctx.fillStyle = isTwilight ? '#7a4b30' : '#c27944';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(px * 1.08, py * 1.08, 4.8, 2.6, a, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Brass axle hub & A-frame cedar strut
+  ctx.fillStyle = '#e8b648';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, 4.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
   ctx.restore();
   ctx.restore();
 }
@@ -693,31 +867,63 @@ function drawGlasshouseConservatory(ctx, world, isTwilight, isGolden) {
   ctx.fill();
   ctx.stroke();
 
-  // Interior silhouettes of lush conservatory ferns & hanging lantern
-  ctx.fillStyle = isTwilight ? 'rgba(65, 92, 55, 0.65)' : 'rgba(54, 132, 74, 0.45)';
-  for (const fx of [-46, -16, 28, 52]) {
+  // Interior silhouettes of lush conservatory palms, terracotta planters & tiny indoor blooms!
+  ctx.fillStyle = isTwilight ? 'rgba(65, 96, 58, 0.68)' : 'rgba(52, 138, 76, 0.52)';
+  for (const fx of [-56, -24, 28, 56]) {
     ctx.beginPath();
-    ctx.arc(fx, 14, 13, Math.PI, 0);
+    ctx.arc(fx, 13, 12, Math.PI, 0);
+    ctx.fill();
+  }
+  // Terracotta pots + tiny pink & golden potted indoor blooms visible through the glass!
+  const indoorPots = [
+    [-58, 16, '#ff85a8'],
+    [-26, 16, '#ffd85c'],
+    [28, 16, '#ff9eb8'],
+    [56, 16, '#96f0e8'],
+  ];
+  for (const [px, py, bCol] of indoorPots) {
+    ctx.fillStyle = '#b85d38';
+    ctx.fillRect(px - 4.5, py, 9, 6);
+    ctx.fillStyle = bCol;
+    ctx.beginPath();
+    ctx.arc(px - 3, py - 3, 2.5, 0, Math.PI * 2);
+    ctx.arc(px + 2.5, py - 4, 2.4, 0, Math.PI * 2);
+    ctx.arc(px, py - 6.5, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Hanging ivy baskets inside upper gable
+  ctx.fillStyle = isTwilight ? '#3a6e4c' : '#4fa862';
+  for (const hx of [-28, 28]) {
+    ctx.beginPath();
+    ctx.arc(hx, -20, 6, 0, Math.PI);
     ctx.fill();
   }
 
-  // Timber frame ribs & skylight muntins
+  // Delicate wooden lattice mullions, vertical ribs & skylight transom bars
   ctx.strokeStyle = '#734427';
-  ctx.lineWidth = 3;
-  for (const mx of [-42, 0, 42]) {
+  ctx.lineWidth = 2.6;
+  for (const mx of [-54, -27, 0, 27, 54]) {
     ctx.beginPath();
     ctx.moveTo(mx, 24);
-    ctx.lineTo(mx, mx === 0 ? -52 : -33);
+    const roofY = -54 + (Math.abs(mx) / 78) * 38;
+    ctx.lineTo(mx, roofY);
     ctx.stroke();
   }
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
   ctx.moveTo(-78, -16);
   ctx.lineTo(78, -16);
-  ctx.moveTo(-58, 4);
-  ctx.lineTo(58, 4);
+  ctx.moveTo(-78, 4);
+  ctx.lineTo(78, 4);
+  ctx.stroke();
+  // Arched lattice fanlight tracery in the gable peak
+  ctx.strokeStyle = 'rgba(115, 68, 39, 0.72)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(0, -16, 22, Math.PI, 0);
   ctx.stroke();
 
-  // Arched wooden conservatory double door
+  // Arched wooden conservatory double door + doorstep flowerpots
   ctx.fillStyle = isTwilight ? '#ffdf8c' : '#965934';
   ctx.strokeStyle = INK;
   ctx.lineWidth = 1.8;
@@ -729,6 +935,46 @@ function drawGlasshouseConservatory(ctx, world, isTwilight, isGolden) {
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
+  // Door center seam & brass handles
+  ctx.beginPath();
+  ctx.moveTo(0, -8);
+  ctx.lineTo(0, 44);
+  ctx.stroke();
+  ctx.fillStyle = '#f6c343';
+  ctx.beginPath();
+  ctx.arc(-3.2, 24, 1.8, 0, Math.PI * 2);
+  ctx.arc(3.2, 24, 1.8, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Flanking doorstep terracotta planters
+  for (const dx of [-26, 26]) {
+    ctx.fillStyle = '#bd603a';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.3;
+    roundRectPath(ctx, dx - 5, 36, 10, 9, 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#52a357';
+    ctx.beginPath();
+    ctx.arc(dx, 34, 5.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = dx < 0 ? '#ff9eb8' : '#ffe066';
+    ctx.beginPath();
+    ctx.arc(dx - 2, 33, 2, 0, Math.PI * 2);
+    ctx.arc(dx + 2, 32, 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Warm golden rim-light along conservatory roof eaves in Golden Hour!
+  if (isGolden) {
+    ctx.strokeStyle = 'rgba(255, 232, 138, 0.85)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-86, -15);
+    ctx.lineTo(0, -61);
+    ctx.lineTo(86, -15);
+    ctx.stroke();
+  }
 
   // Gabled cedar roof eaves & copper spire finial
   ctx.strokeStyle = '#8c4c27';
@@ -904,7 +1150,8 @@ function drawRaisedCedarBed(ctx, world, bed, isTwilight, isGolden) {
     ctx.fill();
   }
 
-  // Recessed soil bed — unmistakable contrast between DARK GLISTENING WATERED SOIL vs LIGHT DRY LOAM!
+  // Recessed soil bed — richly textured tilled soil furrows!
+  // Unmistakable natural contrast: DARK GLISTENING WET LOAM vs WARM SUNLIT DRY EARTH (zero busy UI clutter!)
   const sx = x + 7;
   const sy = y + 7;
   const sw = bed.w - 14;
@@ -912,66 +1159,67 @@ function drawRaisedCedarBed(ctx, world, bed, isTwilight, isGolden) {
 
   const soilGrad = ctx.createLinearGradient(sx, sy, sx, sy + sh);
   if (isWet) {
-    soilGrad.addColorStop(0, '#3e2618');
-    soilGrad.addColorStop(0.5, '#2e1b10');
-    soilGrad.addColorStop(1, '#24140c');
+    soilGrad.addColorStop(0, '#3a2315');
+    soilGrad.addColorStop(0.5, '#2b180e');
+    soilGrad.addColorStop(1, '#1f1109');
   } else {
-    soilGrad.addColorStop(0, '#b58d60');
-    soilGrad.addColorStop(0.55, '#9c744b');
-    soilGrad.addColorStop(1, '#85603c');
+    soilGrad.addColorStop(0, '#c29866');
+    soilGrad.addColorStop(0.55, '#a67c4e');
+    soilGrad.addColorStop(1, '#8a623c');
   }
   ctx.fillStyle = soilGrad;
   roundRectPath(ctx, sx, sy, sw, sh, 4);
   ctx.fill();
-  ctx.strokeStyle = isWet ? '#1a0f08' : '#63472c';
+  ctx.strokeStyle = isWet ? '#170d07' : '#6b4d30';
   ctx.lineWidth = 1.2;
   ctx.stroke();
 
-  // Soil furrows & texture (wet sheen vs dry cracks)
-  ctx.strokeStyle = isWet ? 'rgba(130, 232, 255, 0.26)' : 'rgba(242, 214, 172, 0.34)';
-  ctx.lineWidth = 1.2;
+  // Sculpted tilled soil ridges (3 rounded earthen rows with top sunlit crest & bottom shadow groove)
   for (let row = 0; row < 3; row++) {
-    const fy = sy + 11 + row * 15;
+    const ry = sy + 9 + row * 16;
+    ctx.fillStyle = isWet ? 'rgba(72, 46, 28, 0.55)' : 'rgba(222, 186, 134, 0.45)';
+    roundRectPath(ctx, sx + 5, ry - 4.5, sw - 10, 8.5, 4);
+    ctx.fill();
+
+    // Furrow shadow trough beneath ridge
+    ctx.strokeStyle = isWet ? 'rgba(16, 8, 4, 0.65)' : 'rgba(92, 62, 34, 0.48)';
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.moveTo(sx + 6, fy);
-    ctx.quadraticCurveTo(bed.x, fy + (row % 2 ? 2 : -2), sx + sw - 6, fy);
+    ctx.moveTo(sx + 6, ry + 4.5);
+    ctx.quadraticCurveTo(bed.x, ry + 5.8, sx + sw - 6, ry + 4.5);
     ctx.stroke();
+
+    // Wet specular water sheen along wet furrow crests
+    if (isWet) {
+      ctx.strokeStyle = 'rgba(155, 240, 255, 0.30)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(sx + 10, ry - 2);
+      ctx.lineTo(sx + 32, ry - 2);
+      ctx.moveTo(sx + sw - 30, ry - 1.5);
+      ctx.lineTo(sx + sw - 10, ry - 1.5);
+      ctx.stroke();
+    }
   }
 
   if (isWet) {
-    // Glistening turquoise-white rain-soaked moisture sheen & dew beads on dark wet soil
-    ctx.fillStyle = 'rgba(165, 245, 255, 0.50)';
-    ctx.beginPath();
-    ctx.ellipse(sx + 16, sy + 10, 5.5, 1.8, -0.2, 0, Math.PI * 2);
-    ctx.ellipse(sx + sw - 18, sy + sh - 10, 6.5, 2.0, 0.15, 0, Math.PI * 2);
-    ctx.ellipse(sx + sw * 0.52, sy + 13, 3.8, 1.3, -0.1, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillStyle = 'rgba(185, 248, 255, 0.62)';
+    for (const [dx, dy, dr] of [[sx + 15, sy + 10, 1.6], [sx + sw - 16, sy + 12, 1.5], [sx + sw - 22, sy + sh - 10, 1.8], [sx + 24, sy + sh - 12, 1.4]]) {
+      ctx.beginPath();
+      ctx.arc(dx, dy, dr, 0, Math.PI * 2);
+      ctx.fill();
+    }
   } else {
-    // Subtle dry-soil crack indicator
-    ctx.strokeStyle = 'rgba(72, 46, 26, 0.58)';
+    ctx.strokeStyle = 'rgba(84, 54, 30, 0.56)';
     ctx.lineWidth = 1.1;
     ctx.beginPath();
     ctx.moveTo(sx + 18, sy + 14);
     ctx.lineTo(sx + 24, sy + 20);
-    ctx.lineTo(sx + 21, sy + 26);
-    ctx.moveTo(sx + sw - 22, sy + 16);
+    ctx.lineTo(sx + 20, sy + 27);
+    ctx.moveTo(sx + sw - 23, sy + 16);
     ctx.lineTo(sx + sw - 16, sy + 23);
     ctx.stroke();
   }
-
-  // Subtle razor-thin moisture fill strip nestled cleanly along bottom soil bevel
-  const mBarW = sw - 12;
-  const mBarX = sx + 6;
-  const mBarY = sy + sh - 4.5;
-  ctx.fillStyle = 'rgba(14, 18, 16, 0.65)';
-  roundRectPath(ctx, mBarX, mBarY, mBarW, 3.2, 1.6);
-  ctx.fill();
-  const mFill = Math.max(0.12, Math.min(1, bed.moisture));
-  ctx.fillStyle = isWet ? '#62ebfa' : '#e0a958';
-  roundRectPath(ctx, mBarX, mBarY, mBarW * mFill, 3.2, 1.6);
-  ctx.fill();
-
-  const isSelected = world.ui.selectedBedId === bed.id && !world.ui.marketOpen && !world.ui.calendarOpen;
 
   // Green snap-grid planting preview (used on hover/Shot 3!)
   if (isPlantPreview || (isHovered && !bed.cropId && world.inventory.selectedSlot !== 'watering_can' && world.inventory.selectedSlot !== 'trowel')) {
@@ -992,12 +1240,6 @@ function drawRaisedCedarBed(ctx, world, bed, isTwilight, isGolden) {
       drawCropIcon(ctx, world.inventory.selectedSlot, bed.x, bed.y - 2, 26);
       ctx.globalAlpha = 1;
     }
-  } else if (isSelected) {
-    // Crisp glowing selection highlight around the active inspected bed
-    ctx.strokeStyle = isWet ? 'rgba(118, 240, 255, 0.92)' : 'rgba(255, 224, 128, 0.92)';
-    ctx.lineWidth = 2.4;
-    roundRectPath(ctx, x - 2.5, y - 2.5, bed.w + 5, bed.h + 5, 8.5);
-    ctx.stroke();
   } else if (isHovered) {
     ctx.strokeStyle = 'rgba(255, 232, 148, 0.85)';
     ctx.lineWidth = 2.2;
@@ -1008,35 +1250,6 @@ function drawRaisedCedarBed(ctx, world, bed, isTwilight, isGolden) {
   // Draw the crop across its 4 unmistakably distinct illustrated stages!
   if (bed.cropId) {
     drawBedCropStages(ctx, world, bed, isTwilight, isGolden);
-  }
-
-  // Cute hand-inked blue thirsty water-droplet alert badge on dry unwatered beds!
-  if (!isWet && bed.cropId) {
-    const bobY = Math.sin(world.time * 4.2 + bed.id) * 1.8;
-    const dx = x + bed.w - 11;
-    const dy = y + 9 + bobY;
-    ctx.fillStyle = 'rgba(16, 28, 36, 0.88)';
-    ctx.strokeStyle = '#6fe6ff';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.arc(dx, dy, 9.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = '#5ee6ff';
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    ctx.moveTo(dx, dy - 5.4);
-    ctx.quadraticCurveTo(dx + 4.8, dy + 0.5, dx, dy + 5.2);
-    ctx.quadraticCurveTo(dx - 4.8, dy + 0.5, dx, dy - 5.4);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#e8feff';
-    ctx.beginPath();
-    ctx.arc(dx - 1.4, dy + 0.8, 1.3, 0, Math.PI * 2);
-    ctx.fill();
   }
 
   ctx.restore();
@@ -1143,23 +1356,35 @@ function drawBedCropStages(ctx, world, bed, isTwilight, isGolden) {
         ctx.stroke();
       }
     } else {
-      // STAGE 3: RADIANT RIPE HARVEST — oversized jewel-like heirloom produce!
-      // Rich foliage collar underneath
+      // STAGE 3: RADIANT RIPE HARVEST — oversized jewel-like heirloom produce with dew & golden shimmer!
+      // Rich layered foliage collar underneath
       ctx.fillStyle = c.leaf;
       ctx.beginPath();
-      ctx.ellipse(-11, -2, 9.5, 5.5, -0.3, 0, Math.PI * 2);
-      ctx.ellipse(11, -2, 9.5, 5.5, 0.3, 0, Math.PI * 2);
+      ctx.ellipse(-12, -2, 10.2, 5.8, -0.32, 0, Math.PI * 2);
+      ctx.ellipse(12, -2, 10.2, 5.8, 0.32, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      ctx.fillStyle = c.leafLight;
+      ctx.beginPath();
+      ctx.ellipse(-7, -5, 6.2, 3.4, -0.5, 0, Math.PI * 2);
+      ctx.ellipse(7, -5, 6.2, 3.4, 0.5, 0, Math.PI * 2);
+      ctx.fill();
 
       // Oversized ripe heirloom crop illustration
-      drawCropIcon(ctx, bed.cropId, sway * 0.5, -12, 28);
+      drawCropIcon(ctx, bed.cropId, sway * 0.5, -12, 29);
 
-      // Sparkling harvest star glint on center cluster
+      // Tiny sparkling dew drop on leaf + golden heirloom shimmer star on center cluster
+      if (bed.moisture >= 0.65) {
+        ctx.fillStyle = 'rgba(215, 252, 255, 0.88)';
+        ctx.beginPath();
+        ctx.arc(-11, -4, 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
       if (pt.s > 1.0) {
-        const twinkle = 0.55 + Math.sin(world.time * 5 + bed.id) * 0.45;
+        const twinkle = 0.62 + Math.sin(world.time * 5 + bed.id) * 0.38;
         ctx.fillStyle = `rgba(255, 248, 178, ${twinkle})`;
-        drawSparkleStar(ctx, 11, -24, 5.2);
+        drawSparkleStar(ctx, 11, -24, 5.8);
+        drawSparkleStar(ctx, -12, -19, 3.4);
       }
     }
     ctx.restore();
@@ -1363,7 +1588,7 @@ function drawGardenerWithCopperCan(ctx, world, isTwilight) {
 
   ctx.restore(); // end facing flip
 
-  // Active shimmering turquoise pour stream arc from spout to target bed!
+  // Active shimmering turquoise pour stream arc + water-mist puff from copper spout to bed!
   if (isWatering) {
     const w = world.watering;
     const sx = w.spoutWorldX - g.x;
@@ -1371,19 +1596,31 @@ function drawGardenerWithCopperCan(ctx, world, isTwilight) {
     const tx = w.targetWorldX - g.x;
     const ty = w.targetWorldY - g.y;
     const mx = (sx + tx) * 0.5;
-    const my = Math.min(sy, ty) - 16;
+    const my = Math.min(sy, ty) - 18;
 
-    // Luminous translucent stream ribbon
-    ctx.strokeStyle = 'rgba(122, 242, 255, 0.72)';
-    ctx.lineWidth = 5.5;
-    ctx.lineCap = 'round';
+    // Soft glowing turquoise mist cloud where water splashes into the tilled soil
+    const mist = ctx.createRadialGradient(tx, ty, 2, tx, ty, 30);
+    mist.addColorStop(0, 'rgba(215, 254, 255, 0.72)');
+    mist.addColorStop(0.55, 'rgba(110, 238, 255, 0.32)');
+    mist.addColorStop(1, 'rgba(110, 238, 255, 0)');
+    ctx.fillStyle = mist;
     ctx.beginPath();
-    ctx.moveTo(sx, sy);
-    ctx.quadraticCurveTo(mx, my, tx, ty);
-    ctx.stroke();
+    ctx.ellipse(tx, ty, 30, 16, 0, 0, Math.PI * 2);
+    ctx.fill();
 
-    ctx.strokeStyle = 'rgba(232, 254, 255, 0.92)';
-    ctx.lineWidth = 2.2;
+    // Triple sparkling spray filaments from copper rose sprinkler head
+    ctx.lineCap = 'round';
+    for (const spread of [-5, 0, 5]) {
+      ctx.strokeStyle = spread === 0 ? 'rgba(128, 246, 255, 0.80)' : 'rgba(165, 250, 255, 0.52)';
+      ctx.lineWidth = spread === 0 ? 5.2 : 2.6;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.quadraticCurveTo(mx + spread * 0.5, my - Math.abs(spread) * 0.4, tx + spread * 2.2, ty + spread * 0.6);
+      ctx.stroke();
+    }
+
+    ctx.strokeStyle = 'rgba(240, 255, 255, 0.96)';
+    ctx.lineWidth = 2.0;
     ctx.setLineDash([7, 5]);
     ctx.lineDashOffset = -world.time * 95;
     ctx.beginPath();
@@ -1480,19 +1717,36 @@ function drawPollinators(ctx, world, isTwilight) {
     ctx.restore();
   }
 
-  // Fluttering swallowtail butterflies
+  // Fluttering pastel swallowtail butterflies (double-pair wings + delicate cream spots!)
   for (const bf of butterflies) {
     ctx.save();
     ctx.translate(bf.x, bf.y);
-    const wing = Math.abs(Math.sin(bf.wingPhase)) * 0.85 + 0.2;
+    const wing = Math.abs(Math.sin(bf.wingPhase)) * 0.82 + 0.25;
     ctx.fillStyle = bf.tint;
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 1.05;
+    // Upper forewings
     ctx.beginPath();
-    ctx.ellipse(-4 * wing, -2, 5.2 * wing, 3.8, -0.35, 0, Math.PI * 2);
-    ctx.ellipse(4 * wing, -2, 5.2 * wing, 3.8, 0.35, 0, Math.PI * 2);
+    ctx.ellipse(-5.2 * wing, -2.6, 6.2 * wing, 4.0, -0.35, 0, Math.PI * 2);
+    ctx.ellipse(5.2 * wing, -2.6, 6.2 * wing, 4.0, 0.35, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+    // Lower hindwings
+    ctx.beginPath();
+    ctx.ellipse(-3.6 * wing, 2.2, 4.0 * wing, 3.0, 0.25, 0, Math.PI * 2);
+    ctx.ellipse(3.6 * wing, 2.2, 4.0 * wing, 3.0, -0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Delicate cream wing dots & dark body
+    ctx.fillStyle = 'rgba(255, 254, 244, 0.88)';
+    ctx.beginPath();
+    ctx.arc(-5.4 * wing, -2.8, 1.4 * wing, 0, Math.PI * 2);
+    ctx.arc(5.4 * wing, -2.8, 1.4 * wing, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 1.2, 3.6, 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 
@@ -1681,31 +1935,50 @@ function drawWorldBanners(ctx, world) {
 function drawKomorebiAtmosphere(ctx, world, season, weather, isTwilight, isGolden, width, height) {
   ctx.save();
 
-  // Diagonal sunlit *komorebi* shafts streaming through canopy leaves
+  // Dramatic 4-season *komorebi* diagonal sunbeams & atmospheric wash
   if (!isTwilight) {
     ctx.globalCompositeOperation = 'screen';
-    const rayCount = isGolden ? 6 : 4;
+    const isAutumn = season.id === 'AUTUMN';
+    const rayCount = isGolden ? 7 : 5;
     for (let i = 0; i < rayCount; i++) {
-      const rx = 180 + i * 215 + Math.sin(world.time * 0.4 + i) * 14;
-      const grad = ctx.createLinearGradient(rx, 0, rx - 180, height * 0.82);
-      grad.addColorStop(0, isGolden ? 'rgba(255, 222, 118, 0.24)' : 'rgba(255, 250, 208, 0.14)');
-      grad.addColorStop(0.65, isGolden ? 'rgba(255, 202, 96, 0.08)' : 'rgba(255, 245, 196, 0.04)');
-      grad.addColorStop(1, 'rgba(255, 245, 196, 0)');
+      const rx = 140 + i * 198 + Math.sin(world.time * 0.4 + i) * 14;
+      const grad = ctx.createLinearGradient(rx, 0, rx - 210, height * 0.88);
+      if (isGolden) {
+        grad.addColorStop(0, 'rgba(255, 214, 96, 0.30)');
+        grad.addColorStop(0.55, 'rgba(255, 188, 72, 0.12)');
+        grad.addColorStop(1, 'rgba(255, 180, 64, 0)');
+      } else if (isAutumn) {
+        grad.addColorStop(0, 'rgba(255, 206, 134, 0.22)');
+        grad.addColorStop(0.55, 'rgba(246, 168, 92, 0.08)');
+        grad.addColorStop(1, 'rgba(246, 168, 92, 0)');
+      } else {
+        grad.addColorStop(0, 'rgba(255, 252, 212, 0.22)');
+        grad.addColorStop(0.6, 'rgba(255, 246, 198, 0.08)');
+        grad.addColorStop(1, 'rgba(255, 245, 196, 0)');
+      }
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.moveTo(rx - 40, 0);
-      ctx.lineTo(rx + 68, 0);
-      ctx.lineTo(rx - 125, height * 0.86);
-      ctx.lineTo(rx - 245, height * 0.86);
+      ctx.moveTo(rx - 44, 0);
+      ctx.lineTo(rx + 74, 0);
+      ctx.lineTo(rx - 135, height * 0.88);
+      ctx.lineTo(rx - 265, height * 0.88);
       ctx.closePath();
       ctx.fill();
+    }
+    if (isGolden) {
+      // Warm honey-gold late-afternoon rim glow from upper-left sun
+      const sunHalo = ctx.createRadialGradient(260, 40, 20, 260, 40, 560);
+      sunHalo.addColorStop(0, 'rgba(255, 224, 122, 0.22)');
+      sunHalo.addColorStop(1, 'rgba(255, 186, 72, 0)');
+      ctx.fillStyle = sunHalo;
+      ctx.fillRect(0, 0, width, height);
     }
     ctx.globalCompositeOperation = 'source-over';
   } else {
     // Rich twilight indigo-plum festival atmosphere vignette
     const vig = ctx.createRadialGradient(width * 0.32, height * 0.45, 120, width * 0.5, height * 0.5, width * 0.72);
-    vig.addColorStop(0, 'rgba(255, 196, 108, 0.06)');
-    vig.addColorStop(1, 'rgba(12, 18, 34, 0.42)');
+    vig.addColorStop(0, 'rgba(255, 202, 118, 0.08)');
+    vig.addColorStop(1, 'rgba(10, 16, 32, 0.46)');
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, width, height);
   }

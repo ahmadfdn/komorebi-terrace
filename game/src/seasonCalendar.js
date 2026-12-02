@@ -1,7 +1,4 @@
 // KOMOREBI TERRACE — Four-Season Calendar, Weather Schedule & Botanical Ribbons
-// 4 Seasons × 14 Days with deterministic weather forecasts, festival nights,
-// daily harvest gold sparkline history, and earnable ribbons.
-
 export const DAYS_PER_SEASON = 14;
 
 export const SEASONS = [

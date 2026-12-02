@@ -1,7 +1,4 @@
-// KOMOREBI TERRACE — Living Pollinator AI, Koi Stream Swimmers & Twilight Fireflies
-// Autonomous honeybees linking blooming Star-Lavender & Moon-Lotus beds to adjacent crops
-// for ×2 Pollination Synergy, fluttering swallowtail butterflies, and canal koi fish.
-
+// KOMOREBI TERRACE — Pollinator AI, Koi Swimmers & Twilight Fireflies
 import { getCropById } from './cropCatalog.js';
 
 export function createPollinatorState(rng) {

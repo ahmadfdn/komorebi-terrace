@@ -1,8 +1,4 @@
 // KOMOREBI TERRACE — Living Botanical VFX & Particle Engine
-// Shimmering water-pour arcs, droplet splash rings, drifting sakura petals,
-// autumn maple leaves, sunlit pollen motes, twilight fireflies, harvest bursts,
-// and bold floating botanical callout ribbons.
-
 export function createVfxState() {
   return {
     droplets: [],
