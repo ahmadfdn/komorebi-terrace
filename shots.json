@@ -1,0 +1,26 @@
+{
+  "width": 1280,
+  "height": 720,
+  "shots": [
+    {
+      "id": "01_spring_watering_terrace",
+      "file": "screenshots/01_spring_watering_terrace.jpg",
+      "label": "Hero Shot — Spring Day 06 Sunlit Terrace, Copper Watering Can Pour & All 4 Crop Growth Stages"
+    },
+    {
+      "id": "02_summer_golden_harvest",
+      "file": "screenshots/02_summer_golden_harvest.jpg",
+      "label": "Golden Hour Harvest — Summer Day 11 Honeybee Pollination Synergy & Heirloom Harvest VFX"
+    },
+    {
+      "id": "03_autumn_seed_market",
+      "file": "screenshots/03_autumn_seed_market.jpg",
+      "label": "Autumn Seed & Harvest Market — Docked Shop Split with Live Snap-Grid Planting Preview"
+    },
+    {
+      "id": "04_season_calendar_chronicle",
+      "file": "screenshots/04_season_calendar_chronicle.jpg",
+      "label": "Blossom Festival Night — Glowing Lantern Terrace, 14-Day Calendar, Value Sparkline & Ribbons"
+    }
+  ]
+}
